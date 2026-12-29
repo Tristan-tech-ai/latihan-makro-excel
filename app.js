@@ -7,7 +7,8 @@
   const S = MATERI.semua, jml = () => S.filter(p => D.selesai[p.id]).length, daftar = () => D.kilat ? S.filter(p => p.inti) : S, lanjut = () => daftar().find(p => !D.selesai[p.id]) || S.find(p => !D.selesai[p.id]) || null;
   const jam = m => m < 60 ? `${m} menit` : `${Math.floor(m / 60)} jam${m % 60 ? ` ${m % 60} menit` : ""}`, wkt = d => `${String(Math.floor(d / 60)).padStart(2, "0")}:${String(d % 60).padStart(2, "0")}`;
   const warnaKode = k => k.split("\n").map(s => { let o = "", p = 0; for (const m of s.matchAll(/"(?:[^"]|"")*"?|'.*|[A-Za-z_]\w*/g)) { o += esc(s.slice(p, m.index)); const w = m[0]; o += w[0] === "'" ? `<i>${esc(w)}</i>` : w[0] === '"' ? `<u>${esc(w)}</u>` : s[m.index - 1] !== "." && VBA.KATA.has(w.toLowerCase()) || /^(true|false|me|integer|long|double|string|boolean|date)$/i.test(w) ? `<b>${esc(w)}</b>` : esc(w); p = m.index + w.length; } return o + esc(s.slice(p)); }).join("\n");
-  const blok = k => `<pre class="kd" tabindex="0"><code>${warnaKode(k)}</code></pre>`;
+  /* baris yang tidak muat dilipat, dan lanjutannya menjorok supaya tidak dikira baris baru */
+  const blok = k => `<pre class="kd" tabindex="0"><code>${warnaKode(k).split("\n").map(s => `<span class="b1" style="--j:${s.match(/^ */)[0].length}ch">${s || " "}</span>`).join("")}</code></pre>`;
   const CEK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>', PTR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 8-12h-6z" fill="currentColor"/></svg>';
   async function salin(t, b) { const l = b.textContent; try { await navigator.clipboard.writeText(t); b.textContent = "Tersalin"; } catch (e) { b.textContent = "Tidak bisa menyalin"; } setTimeout(() => b.textContent = l, 1600); }
 
@@ -194,4 +195,8 @@
     if (luar && ["F5", "F8"].includes(e.key) && !e.altKey && X.vbe.buka && !X.vbe.a.hidden && !X.lapis.childElementCount) { e.preventDefault(); X.vbe.aksi(e.key.toLowerCase()); } else if (luar && e.altKey && ["F8", "F11"].includes(e.key)) X.global(e);
   }, true);
   addEventListener("hashchange", rute); addEventListener("pagehide", () => kini && kini.rekam()); document.addEventListener("visibilitychange", () => { if (document.hidden && kini) kini.rekam(); }); window.__app = { get kini() { return kini; }, D }; rute();
+  /* kalau web sudah diperbaiki sejak halaman ini dibuka, tawarkan memuat ulang (pekerjaan tersimpan) */
+  const vs = s => [...s.matchAll(/\?v=(\w{8})/g)].map(m => m[1]).sort().join(), VK = vs([...document.querySelectorAll("script[src],link[href]")].map(e => e.src || e.href).join(" ")); let cekN = 0;
+  async function cekVersi() { if (!VK || document.hidden || Date.now() - cekN < 60000 || $(".vb9")) return; cekN = Date.now(); try { const r = await fetch(`${location.pathname}?c=${cekN}`, { cache: "no-store" }); if (!r.ok) return; const v = vs(await r.text()); if (!v || v === VK) return; const b = document.createElement("div"); b.className = "vb9"; b.setAttribute("role", "status"); b.innerHTML = `<span>Web ini baru saja diperbaiki.</span><button class="tbl">Muat ulang</button><small>Pekerjaanmu tidak hilang.</small>`; $("button", b).onclick = () => { if (kini) kini.rekam(); location.reload(); }; document.body.append(b); } catch (e) { /* sedang offline */ } }
+  if (VK) { setInterval(cekVersi, 90000); document.addEventListener("visibilitychange", cekVersi); }
 }

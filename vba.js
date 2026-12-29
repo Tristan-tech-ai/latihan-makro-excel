@@ -42,7 +42,7 @@ var VBA = (function () {
         if ((m = sisa.match(/^#([^#]+)#/))) { const d = bacaTanggal(m[1].replace(/^(\d+)\/(\d+)\//, "$2/$1/")); out.push({ t: "date", v: d, l, c: p, sp, e: p + m[0].length }); p += m[0].length; continue; }
         if ((m = sisa.match(/^&H([0-9a-f]+)&?/i))) { out.push({ t: "num", v: parseInt(m[1], 16), l, c: p, sp, e: p + m[0].length }); p += m[0].length; continue; }
         if ((m = sisa.match(/^(\d+\.?\d*|\.\d+)(e[-+]?\d+)?[#!@&%]?/i)) && !(c === "." && !/\d/.test(s[p + 1] || ""))) { let v = m[0]; if (/&$/.test(v)) v = v.slice(0, -1); out.push({ t: "num", v: parseFloat(v), l, c: p, sp, e: p + v.length }); p += v.length; continue; }
-        if ((m = sisa.match(/^[a-z][a-z0-9_]*[$]?/i))) { out.push({ t: "id", v: m[0].replace("$", ""), k: m[0].replace("$", "").toLowerCase(), l, c: p, sp, e: p + m[0].length }); p += m[0].length; continue; }
+        if ((m = sisa.match(/^[a-z][a-z0-9_]*(?:[$%]|&(?=\s*(?:$|[,:=)\n]|as\b)))?/i))) { out.push({ t: "id", v: m[0].replace(/[$%&]$/, ""), k: m[0].replace(/[$%&]$/, "").toLowerCase(), l, c: p, sp, e: p + m[0].length }); p += m[0].length; continue; }
         if ((m = sisa.match(/^\[([^\]]+)\]/))) { out.push({ t: "brk", v: m[1], l, c: p, sp, e: p + m[0].length }); p += m[0].length; continue; }
         if ((m = sisa.match(/^(:=|<>|<=|>=|=<|=>|[-+*\/\\^&=<>(),.:;!])/))) { let v = m[0]; if (v === "=<") v = "<="; if (v === "=>") v = ">="; out.push({ t: "op", v, l, c: p, sp, e: p + m[0].length }); p += m[0].length; continue; }
         out.push({ t: "bad", v: c, l, c: p, sp, e: p + 1 }); p++;

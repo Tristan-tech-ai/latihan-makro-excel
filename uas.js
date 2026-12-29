@@ -123,6 +123,6 @@ var UAS = (function () {
       ["Keluar tanpa masuk memunculkan pesan", async U => { const u = U(), r = await jl(u, "bukaAbsen", { form: absen([["1004", "K"]]) }); return r !== true ? r : !u.kosong("Absensi!E3") ? "Jam keluar tetap terisi." : u.pesan.length > 0 || "Belum ada pesan."; }, 10],
       ["NIP belum dipilih memunculkan pesan, dan Tutup berfungsi", async U => { const u = U(); let t = true; const r = await jl(u, "bukaAbsen", { form: async F => { await F.klik("cmdMasuk"); await F.klik("cmdTutup"); t = F.buka; } }); return r !== true ? r : !u.kosong("Absensi!A3") || !u.kosong("Absensi!D3") ? "Tetap tersimpan padahal NIP kosong." : !u.pesan.length ? "Belum ada pesan." : !t || "Tombol Tutup belum menutup form."; }, 10]]
   };
-  return [kas, stok, log, jurnal, abs];
+  return Object.assign([kas, stok, log, jurnal, abs], { alat: { lbl, txt, cbo, cmd, jdl, hd, formKe, adaTombol, jl } });
 })();
 if (typeof module !== "undefined") module.exports = UAS;
