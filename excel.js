@@ -312,7 +312,7 @@ class Excel {
   }
   beres() { this.formB.slice().forEach(f => { f.w.o.remove(); f.f.buka = false; f.f.bekas = true; }); this.formB = []; this.mesin.dalam = 0; this.mesin.langkah = false; for (const k in this.mesin.forms) if (!this.mesin.forms[k].buka) this.mesin.forms[k].bekas = true; }
   async galat(e) {
-    if (!e.kind) { console.error(e); e = Object.assign(new VBA.RErr(5), { pos: this.mesin.pos }); } const arti = typeof ARTI === "function" ? ARTI(e) : ""; this.lapor("galat", { m: e.message, no: e.no });
+    if (!e.kind) { console.error(e); e = Object.assign(new VBA.RErr(5), { pos: this.mesin.pos }); } const bk = e.pos || (e.l ? { mod: e.mod, l: e.l } : null), md = bk && this.proyek.mods.find(m => m.nama === bk.mod), arti = (md ? TEPAT(md.kode.split("\n")[bk.l - 1] || "") : "") + (typeof ARTI === "function" ? ARTI(e) : ""); this.lapor("galat", { m: e.message, no: e.no });
     if (e.kind === "compile") { await this.dlgGalat("Compile error:\n\n" + e.message, ["OK", "Help"].slice(0, 1), arti, "Microsoft Visual Basic for Applications"); this.bukaVbe(e.mod); this.vbe.tunjuk(e.l, e.kata); return; }
     const p = e.pos || this.mesin.pos; if (e.no === 1004 && /^Cannot run/.test(e.message)) return this.pesan(e.message, 48);
     const j = await this.dlgGalat(`Run-time error '${e.no}':\n\n${e.message}`, ["*Continue", "End", "Debug", "*Help"], arti); if (j === "Debug" && p) { this.jeda = p; this.bukaVbe(p.mod); this.vbe.tanda(p); this.lapor("debug"); } else { this.mesin.reset(); }

@@ -1,4 +1,6 @@
 /* Editor VBA tiruan (Alt+F11): Project, Properties, jendela kode, dan perancang UserForm. */
+/* tempat pasti salahnya, kalau barisnya mirip dengan yang diminta soal */
+const TEPAT = s => { const t = typeof TUNJUK_BARIS === "function" ? TUNJUK_BARIS(s) : ""; return t ? `<b>${t}</b><br>` : ""; };
 function ARTI(e) {
   const m = e.message, no = e.no, C = x => `<code>${x}</code>`;
   if (e.kind === "compile") {
@@ -87,7 +89,7 @@ class Vbe {
   pasangKode() {
     const t = this.ta; const gl = () => { this.pre.style.transform = `translate(${-t.scrollLeft}px,${-t.scrollTop}px)`; this.gu.style.transform = `translateY(${-t.scrollTop}px)`; }; t.addEventListener("scroll", gl); this.gl = gl;
     t.addEventListener("beforeinput", () => this.catatUndo());
-    t.addEventListener("input", () => { this.kotor = this.brs(); this.galatB = null; this.simpan(); this.posisi(); this.saran(); });
+    t.addEventListener("input", () => { this.kotor = this.brs(); this.salah = {}; this.galatB = null; this.simpan(); this.posisi(); this.saran(); });
     t.addEventListener("keydown", e => {
       if (this.srn && !e.ctrlKey) { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); this.srn.i = (this.srn.i + (e.key === "ArrowDown" ? 1 : -1) + this.srn.d.length) % this.srn.d.length; this.gambarSaran(); return; } if (e.key === "Tab" || (e.key === "Enter" && this.srn.p)) { e.preventDefault(); this.pakaiSaran(this.srn.d[this.srn.i]); return; } if (e.key === "Escape") { this.tutupSaran(); e.stopPropagation(); return; } }
       if (e.ctrlKey && (e.key === " " || e.key.toLowerCase() === "j")) { e.preventDefault(); this.saran(true); return; } if (e.ctrlKey && e.key.toLowerCase() === "z") { e.preventDefault(); this.undo(); return; }
@@ -103,7 +105,7 @@ class Vbe {
   rapikanBaris(diam, i) {
     if (i === undefined) i = this.kotor; if (i === null || i === undefined || !this.dok || this.dok.o || !this.m || this.ta.value !== this.m.kode) { this.kotor = null; return null; } this.kotor = null; const L = this.ta.value.split("\n"); if (i >= L.length) return null; const lama = L[i], sb = /(^|\s)_\s*$/.test(lama) || (i && /(^|\s)_\s*$/.test(L[i - 1])); let er = null; if (!sb) { er = VBA.cekBaris(lama); }
     if (!er) { const br = VBA.rapikan(lama, this.nama2()); if (br !== lama) { const s = this.ta.selectionStart, a = this.awalBrs(i); L[i] = br; const g = s > a + lama.length ? br.length - lama.length : 0, fk = document.activeElement === this.ta; this.ta.value = L.join("\n"); if (fk) this.ta.setSelectionRange(s + g, s + g); this.m.kode = this.ta.value; } }
-    this.warnai(); if (er && !diam) { this.galatB = i; this.X.dlgGalat("Compile error:\n\n" + er, ["OK"], ARTI({ kind: "compile", message: er }), "Microsoft Visual Basic for Applications").then(() => { this.tunjuk(i + 1); }); } return er;
+    this.warnai(); if (er && !diam) { this.galatB = i; this.X.dlgGalat("Compile error:\n\n" + er, ["OK"], TEPAT(lama) + ARTI({ kind: "compile", message: er }), "Microsoft Visual Basic for Applications").then(() => { this.tunjuk(i + 1); }); } return er;
   }
   pindah() { this.posisi(); const b = this.brs(); if (this.kotor !== null && this.kotor !== undefined && this.kotor !== b) this.rapikanBaris(false); this.pilihProc(); }
   enter() {
@@ -115,7 +117,7 @@ class Vbe {
     const L = (this.m ? this.m.kode : "").split("\n"), tt = this.tt[this.dok.n] || new Set(), hl = this.hl && this.hl.mod === this.dok.n ? this.hl.l : -1, kk = this.kotor === null || this.kotor === undefined ? -1 : this.kotor;
     this.pre.innerHTML = L.map((s, i) => {
       let o = "", p = 0; const merah = i !== kk && s.trim() && !/(^|\s)_\s*$/.test(s) && !(i && /(^|\s)_\s*$/.test(L[i - 1])) && VBA.cekBaris(s); if (merah) o = `<span class="mr">${esc(s)}</span>`; else { for (const m of s.matchAll(/"(?:[^"]|"")*"?|'.*|[A-Za-z_]\w*/g)) { o += esc(s.slice(p, m.index)); const w = m[0]; o += w[0] === "'" ? `<span class="kt">${esc(w)}</span>` : w[0] === '"' ? esc(w) : (VBA.KATA.has(w.toLowerCase()) || /^(true|false|nothing|empty|null|me|integer|long|double|string|boolean|date|single|currency|variant|byte|object)$/i.test(w)) && s[m.index - 1] !== "." ? `<span class="bl">${esc(w)}</span>` : esc(w); p = m.index + w.length; } o += esc(s.slice(p)); }
-      return `<div class="${i + 1 === hl ? "kn" : ""}${tt.has(i + 1) ? " bt" : ""}${/^\s*end\s+(sub|function)\b/i.test(s) ? " es" : ""}">${o || " "}</div>`;
+      return `<div class="${i + 1 === hl ? "kn" : this.salah && this.salah[this.dok.n] && this.salah[this.dok.n].has(i + 1) ? "sl2" : ""}${tt.has(i + 1) ? " bt" : ""}${/^\s*end\s+(sub|function)\b/i.test(s) ? " es" : ""}">${o || " "}</div>`;
     }).join(""); this.gu.innerHTML = L.map((_, i) => `<div data-g="${i + 1}">${tt.has(i + 1) ? "<b>●</b>" : ""}${i + 1 === hl ? "<i>➜</i>" : ""}</div>`).join(""); this.gl && this.gl();
   }
   togel(l) { if (!this.dok || this.dok.o) return; const s = this.tt[this.dok.n] || (this.tt[this.dok.n] = new Set()); if (s.has(l)) s.delete(l); else if (/\S/.test(this.ta.value.split("\n")[l - 1] || "")) s.add(l); this.warnai(); }

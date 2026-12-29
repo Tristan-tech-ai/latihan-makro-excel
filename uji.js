@@ -2,6 +2,7 @@
 var UJI = (function () {
   "use strict";
   const B = typeof BUKU !== "undefined" ? BUKU : require("./buku.js"), V = typeof VBA !== "undefined" ? VBA : require("./vba.js"), J = typeof JALAN !== "undefined" ? JALAN : require("./jalan.js");
+  let BATAS = 400000;
   class F {
     constructor(u, f) { this.u = u; this.f = f; this.nama = f.nama; }
     get buka() { return this.f.buka && !this.f.bekas; }
@@ -14,7 +15,7 @@ var UJI = (function () {
   class Uji {
     constructor(st) {
       this.buku = B.klon(st.buku); this.proyek = B.klon(st.proyek); this.pesan = []; this.tanya = []; this.input = []; this.jawab = []; const U = this;
-      this.m = new J.Mesin({ buku: this.buku, proyek: this.proyek, awas: 400000, host: {
+      this.m = new J.Mesin({ buku: this.buku, proyek: this.proyek, awas: BATAS, host: {
         pesan: async (t, b) => { U.pesan.push(t); if (U.jawab.length) return U.jawab.shift(); return (b & 7) === 4 || (b & 7) === 3 ? 6 : 1; }, input: async (t, j, d) => { U.tanya.push(t); return U.input.length ? U.input.shift() : d || null; },
         form: f => new Promise((ok, gagal) => { U.lepas = U.lepas || new Map(); U.lepas.set(f, ok); Promise.resolve().then(async () => { try { if (U.skrip) await U.skrip(new F(U, f)); } catch (e) { gagal(e); return; } if (f.buka) { f.buka = false; f.bekas = true; } ok(); }); }), tutupForm: () => { }, segar() { }, fokus() { }, ubah() { }, cetak() { }
       } });
@@ -58,6 +59,6 @@ var UJI = (function () {
   }
   /* satu butir periksa: [tulisan, fungsi pengecek -> true atau alasan] */
   async function periksa(st, butir) { const h = []; for (const [t, f, p] of butir) { let r; try { r = await f(() => new Uji(st)); } catch (e) { r = e && e.message ? e.message : String(e); } h.push({ t, ok: r === true, s: r === true ? "" : r || "Belum sesuai.", p: p || 0 }); if (p === undefined && r !== true) break; } return h; }
-  return { Uji, periksa, diagnosa };
+  return { Uji, periksa, diagnosa, get batas() { return BATAS; }, set batas(v) { BATAS = v; } };
 })();
 if (typeof module !== "undefined") module.exports = UJI;
