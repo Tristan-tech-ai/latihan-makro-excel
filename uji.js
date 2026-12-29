@@ -57,8 +57,14 @@ var UJI = (function () {
       }
     } return o;
   }
+  /* Data percobaan siswa tidak boleh memengaruhi nilai: isi tabel dikembalikan ke data awal soal.
+     Yang dipakai dari siswa: kode, form, tombol, dan lembar yang dia tambahkan sendiri. */
+  function bersih(st, awal) {
+    const o = B.klon(st), A = B.klon(awal), sama = (a, b) => a.nama.toLowerCase() === b.nama.toLowerCase(), W = o.buku.lembar;
+    o.buku.lembar = W.map(s => { const a = A.lembar.find(x => sama(x, s)); return a ? { ...a, nama: s.nama, btn: s.btn } : s; }); const k = o.buku.lembar.findIndex(s => sama(s, A.lembar[A.aktif || 0])); o.buku.aktif = Math.max(0, k); B.hitung(o.buku); return o;
+  }
   /* satu butir periksa: [tulisan, fungsi pengecek -> true atau alasan] */
   async function periksa(st, butir) { const h = []; for (const [t, f, p] of butir) { let r; try { r = await f(() => new Uji(st)); } catch (e) { r = e && e.message ? e.message : String(e); } h.push({ t, ok: r === true, s: r === true ? "" : r || "Belum sesuai.", p: p || 0 }); if (p === undefined && r !== true) break; } return h; }
-  return { Uji, periksa, diagnosa, get batas() { return BATAS; }, set batas(v) { BATAS = v; } };
+  return { Uji, periksa, diagnosa, bersih, get batas() { return BATAS; }, set batas(v) { BATAS = v; } };
 })();
 if (typeof module !== "undefined") module.exports = UJI;

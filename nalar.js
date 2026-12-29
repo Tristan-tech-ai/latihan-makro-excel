@@ -93,7 +93,34 @@ var NALAR = (function () {
   /* st: {buku, proyek}; kunci: modul kunci; cek(st): daftar butir pemeriksaan */
   async function nalar(st, kunci, cek, opsi) {
     /* beberapa cara mencocokkan dicoba, lalu dipakai yang penjelasannya paling sedikit */
-    const isi = x => x.temuan.some(t => t.jns !== "form") && !x.gagal, n = x => x.temuan.length; let h = null, awal = null; for (const [lg, pt] of [[true, 0], [false, 0], [true, 1], [true, 2], [false, 2]]) { longgar = lg; const x = await cari(st, kunci, cek, opsi, pt); awal = awal || x; if (isi(x) && (!h || n(x) < n(h))) h = x; if (h && (n(h) <= 2 || h.awalan)) break; } longgar = true; return h || awal;
+    const isi = x => x.temuan.some(t => t.jns !== "form") && !x.gagal, n = x => x.temuan.length; let h = null, awal = null; for (const [lg, pt] of [[true, 0], [false, 0], [true, 1], [true, 2], [false, 2]]) { longgar = lg; const x = await cari(st, kunci, cek, opsi, pt); awal = awal || x; if (isi(x) && (!h || n(x) < n(h))) h = x; if (h && (n(h) <= 2 || h.awalan)) break; } longgar = true; return pastikan(h || awal, st, kunci, cek, opsi);
+  }
+  /* Kalau cara siswa berbeda dari kunci, menunjuk baris menurut kunci itu menyesatkan.
+     Dalam kasus itu yang dicoba adalah perbaikan kecil pada kode siswa sendiri. Kalau tidak ada yang terbukti, dikatakan terus terang. */
+  const PEMBUKA = L => L.map(x => (x.s.match(/^(for each|for|do|while|select)\b/i) || [""])[0].toLowerCase()).filter(Boolean), FAIL = /\b(vlookup|counta|countif|sumif|match|find|xlookup|currentregion|usedrange)\b/i;
+  async function pastikan(h, st, kunci, cek, opsi) {
+    const per = {}; h.temuan.forEach(t => { if (t.pr) (per[t.pr] = per[t.pr] || []).push(t); }); const beda = Object.keys(per).filter(n => {
+      const A = per[n], pu = A[0].pu, pk = A[0].pk; const a = PEMBUKA(pu), b = PEMBUKA(pk), tk = pk.map(x => x.s).join("\n"), tu = pu.map(x => x.s).join("\n"); if (FAIL.test(tu) && !FAIL.test(tk)) return true; if (pu.length < pk.length * .5 || pu.length < 4) return false;
+      if (a.length && b.length && a[0] !== b[0]) return true; if (/activecell|selection/i.test(tu) && !/activecell|selection/i.test(tk)) return true;
+      const jauh = A.filter(t => t.jns === "ganti" && t.dekat < .5 && !/^[a-z]{1,2}\d+\s*=/i.test(t.kode || "") && !/terbalik/.test(t.pesan)); return jauh.length > 1 || jauh.length && A.length > 3 || A.length > 6; });
+    if (!beda.length) return h; const s = await setempat(st, kunci, cek, opsi, beda); if (s) return { temuan: s, n: 1 };
+    const sisa = h.temuan.filter(t => !beda.includes(t.pr)); return { ...h, temuan: sisa, awalan: false, lain: beda };
+  }
+  /* mencoba satu perbaikan kecil pada kode siswa sendiri, dibuktikan dengan menjalankannya */
+  async function setempat(st, kunci, cek, opsi, nama) {
+    const t0 = Date.now(), lama = U.batas, ms = (opsi && opsi.ms || 2500) * .7, KT = kunci.map(m => m.kode).join("\n"), str = [...new Set([...KT.matchAll(/"([^"\n]*)"/g)].map(m => m[1]))], kol = str.filter(x => /^[A-Z]{1,2}$/i.test(x)), adr = str.filter(x => /^[A-Z]{1,2}\d+(:[A-Z]{1,2}\d+)?$/i.test(x)), OP = { "+": ["-"], "-": ["+"], "<": [">", "<="], ">": ["<", ">="], "=": ["<>"], "<>": ["="], "<=": ["<"], ">=": [">"] }; U.batas = 15000;
+    try {
+      for (const m of st.proyek.mods) for (const p of pecah(m.kode)) {
+        if (!nama.some(n => n.toLowerCase() === p.k)) continue; const L = p.L.slice(1), T = L.map(x => { try { return V.lex(x.s).filter(y => y.t !== "nl" && y.t !== "eof"); } catch (e) { return []; } }), C1 = [], tukar = (i, y, b) => L[i].s.slice(0, y.c) + b + L[i].s.slice(y.e);
+        const kl = (p.L.map(x => x.s).join("\n").match(/cells\(\s*\w+\s*,\s*"([a-z]+)"/i) || [, kol[0]])[1];
+        T.forEach((t, i) => { const F = L[i].s.match(/^(for\s+\w+\s*=\s*.+?\s+to\s+)(\d+)(.*)$/i); if (F && kl) C1.push([[[i, `${F[1]}Cells(Rows.Count, "${kl}").End(xlUp).Row${F[3]}`]], `Pengulangannya berhenti di baris <b>${F[2]}</b>, padahal datanya bisa lebih banyak. Ganti ${C(F[2])} dengan ${C(`Cells(Rows.Count, "${kl}").End(xlUp).Row`)}, yaitu nomor baris data terakhir.`]);
+          t.forEach(y => { if (y.t === "num" && Number.isInteger(y.v)) [y.v + 1, y.v - 1].forEach(n => n >= 0 && C1.push([[i, tukar(i, y, n)]])); if (y.t === "op" && OP[y.v]) OP[y.v].forEach(o => C1.push([[i, tukar(i, y, o)]])); if (y.t === "str") (/^[A-Z]{1,2}$/i.test(y.v) ? kol : /^[A-Z]{1,2}\d/i.test(y.v) ? adr : []).forEach(z => z !== y.v && C1.push([[i, tukar(i, y, `"${z}"`)]])); if (y.t === "id") { const g = { and: "Or", or: "And", true: "False", false: "True", xldown: "xlUp" }[y.k]; if (g) C1.push([[i, tukar(i, y, g)]]); if (y.k === "inputbox" && !/val\(/i.test(L[i].s)) C1.push([[i, L[i].s.replace(/(inputbox\s*\((?:[^()"]|"[^"]*")*\))/i, "Val($1)")]]); } }); });
+        for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) T[i].forEach(a => T[j].forEach(b => { if (a.t === "str" && b.t === "str" && a.v !== b.v && /^[A-Z]{1,2}\d*$/i.test(a.v) && /^[A-Z]{1,2}\d*$/i.test(b.v) && /\d/.test(a.v) === /\d/.test(b.v)) C1.push([[i, tukar(i, a, `"${b.v}"`)], [j, tukar(j, b, `"${a.v}"`)]]); }));
+        for (let i = 0; i + 1 < L.length; i++) C1.push([[i, L[i + 1].s], [i + 1, L[i].s]]);
+        const coba = async c => { const q = B.klon(st.proyek), x = q.mods.find(z => z.nama === m.nama), K = x.kode.split("\n"), N = p.L.map(z => z.s); c.forEach(([i, s]) => { if (typeof i === "number") N[i + 1] = s; }); K.splice(p.a, p.b - p.a + 1, ...N); x.kode = K.join("\n"); const w = { buku: st.buku, proyek: q }, D = cek(w); return lulus(w, D, D.map((_, z) => z)); };
+        for (const e of C1) { if (Date.now() - t0 > ms) return null; const ps = typeof e[e.length - 1] === "string" ? e[e.length - 1] : null, c = ps ? e[0] : e; if (!c.length || !await coba(c)) continue; return c.map(([i, s]) => ({ jns: "ganti", mod: m.nama, no: L[i].no, kode: L[i].s, benar: s, pesan: ps || bedaBaris(L[i].s, s, new Set()), kini: ps ? "" : arti(L[i].s), mau: ps ? "" : arti(s) })); }
+      }
+    } finally { U.batas = lama; } return null;
   }
   async function cari(st, kunci, cek, opsi, tanpaPeta) {
     opsi = opsi || {}; const t0 = Date.now(), habis = () => Date.now() - t0 > (opsi.ms || 2500), lama = U.batas; U.batas = opsi.langkah || 15000;
@@ -129,6 +156,7 @@ var NALAR = (function () {
         const pindah = hp.find(h => baku(h.o.u.s) === baku(o.k.s)), stl = o.stl ? o.stl.no : e.T.up.L[0].no; if (pindah) { R.push({ jns: "pindah", mod, no: pindah.o.u.no, kode: pindah.o.u.s, stl, pesan: `Perintahnya sudah benar, tapi tempatnya salah. Pindahkan ke ${stl === e.T.up.L[0].no ? "baris pertama, tepat di bawah Sub" : `bawah baris ${stl}`}.`, benar: o.k.s }); continue; }
         const a = arti(o.k.s); R.push({ jns: "tambah", mod, no: stl, benar: o.k.s, pesan: `Ada yang kurang setelah baris ${stl}: perintah untuk <b>${esc(a || o.k.s)}</b>.` });
       }
+      X.forEach(e => { const r = R.find(r => !r.pr && r.no === (e.o.u ? e.o.u.no : e.o.stl ? e.o.stl.no : e.T.up ? e.T.up.L[0].no : 0) && (r.jns === "proc") === (e.o.t === "proc")); if (r && e.T.up) { r.pr = e.T.kp.n; r.pu = e.T.up.L; r.pk = e.T.kp.L; r.dekat = e.o.t === "ganti" ? mirip(e.o.u.s, e.o.k.s) : 1; } });
       R.sort((a, b) => (a.jns === "proc") - (b.jns === "proc") || a.no - b.no); const belum = kurang.reduce((a, e) => a + (e.o.t === "proc" ? e.o.kp.L.length : 1), 0);
       return { temuan: [...bentuk, ...R], n: E.length, awalan: belum / kLen > .55, ada: kLen - belum, dari: kLen, ms: Date.now() - t0 };
     } finally { U.batas = lama; }
